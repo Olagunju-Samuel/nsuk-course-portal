@@ -1,60 +1,48 @@
-# Vercel and Supabase deployment
+# Django and MySQL deployment
 
-The frontend is a Vite single-page app hosted on Vercel. Supabase provides Auth, the Edge Function API, the PostgreSQL key-value table, and private PDF Storage. The existing public Supabase URL/key in `utils/supabase/info.tsx` are client-side values; never put the Supabase service-role key in the frontend or Vercel build variables.
+The frontend is a Vite React application. Django provides authentication, authorization, academic data CRUD, file uploads, payments, and audit logging. MySQL is optional for local development and selected with environment variables for production.
 
-## Deploy the frontend
+## Frontend
 
-1. Push this repository to a Git provider and import it into Vercel.
-2. Vercel should detect Vite. The checked-in `vercel.json` sets `pnpm build`, `dist`, and SPA fallback routing.
-3. Deploy, then note the production URL (for example, `https://your-site.vercel.app`). No frontend environment variables are required for the currently connected Supabase project.
+1. Push the repository to a Git provider and import it into Vercel or your preferred frontend host.
+2. Set `VITE_API_BASE_URL` to the public Django API origin, for example `https://api.example.com`.
+3. Build with `pnpm build`; the output directory is `dist`.
+4. Configure the frontend host to rewrite all application routes to `index.html`.
 
-## Deploy the Supabase API
+## Django API
 
-The frontend calls the existing Supabase project configured in `utils/supabase/info.tsx`. Deploy the function to that same project using the Supabase CLI, with the project linked and authenticated:
+Install the Python dependencies and run migrations:
 
 ```sh
-supabase link --project-ref mgrupllmxlslvksilkor
-supabase functions deploy make-server-e9064e7e
+cd backend
+python manage.py migrate
+python manage.py createsuperuser
 ```
 
-The function's Supabase URL and service-role key are supplied by Supabase at runtime. Do not copy the service-role key into Vercel, source files, or client code. The function config disables the platform JWT gate because public read/setup-status routes use the anon key; protected admin routes verify the user's access token and active admin profile inside the function.
+Create an administrator profile for the Django user in Django admin or with a shell. The application recognizes users with `is_superuser=True` or a `StudentProfile.role=administrator`.
 
-Confirm the function is reachable at `https://mgrupllmxlslvksilkor.supabase.co/functions/v1/make-server-e9064e7e/health` and returns `{"status":"ok"}`.
+## Database
 
-## Create the first administrator
+SQLite is used when `MYSQL_DATABASE` is unset. To use MySQL, set:
 
-Public self-registration is intentionally disabled. Provision the first account only after the Edge Function has been deployed:
-
-1. In Supabase Dashboard for project `mgrupllmxlslvksilkor`, open **Authentication → Users** and create the administrator's email/password account. Keep the password private and give it directly to the administrator.
-2. Copy the new user's UUID from the Auth user list.
-3. In **SQL Editor**, run the statement below after replacing all three placeholders with the actual UUID, email, and name. This creates the active admin profile the API checks. Use the same email as the Auth user.
-
-```sql
-insert into public.kv_store_e9064e7e (key, value)
-values (
-  'profiles:REPLACE_WITH_AUTH_USER_UUID',
-  jsonb_build_object(
-    'id', 'REPLACE_WITH_AUTH_USER_UUID',
-    'email', 'admin@example.com',
-    'fullName', 'Administrator Name',
-    'role', 'admin',
-    'status', 'active',
-    'createdAt', now()::text
-  )
-);
+```sh
+MYSQL_DATABASE=nsuk_archive
+MYSQL_USER=archive_user
+MYSQL_PASSWORD=change-me
+MYSQL_HOST=127.0.0.1
+MYSQL_PORT=3306
 ```
 
-4. Open the Vercel site and choose **Administrator access** in the footer. Sign in with that account. The first-admin setup form is not available to the public.
+The server also requires `DJANGO_SECRET_KEY`. Set `DJANGO_ALLOWED_HOSTS` and `DJANGO_CORS_ALLOWED_ORIGINS` for the deployed domains.
 
-To add another administrator, create a separate Auth user and insert its corresponding `profiles:<UUID>` record with `role: admin` and `status: active` using the same process. To revoke access, change that profile's status to `disabled` in the protected database.
+## File storage
 
-## Supabase Auth and Storage checks
+Local file storage uses `MEDIA_ROOT`. For object storage, set `AWS_STORAGE_BUCKET_NAME` and the storage credentials required by Django. Keep resource files private and use verified, published status before exposing a public URL.
 
-- Set the Supabase Auth **Site URL** to the production Vercel URL. Add the production URL and any Vercel preview URLs you intend to use to the Auth redirect URL allow-list.
-- Confirm the existing `kv_store_e9064e7e` table is present in the connected Supabase project.
-- On the first PDF upload, the function creates the `academic-resources` bucket as private. Test with a draft PDF and confirm only published, verified resources receive public signed URLs.
-- Do not use real student or sensitive personal data for initial testing.
+## Paystack
 
-## Verify before launch
+Set `PAYSTACK_SECRET_KEY` and `PAYSTACK_CALLBACK_URL` when enabling subscriptions. Configure the Paystack webhook URL as `https://api.example.com/api/payments/paystack/webhook`.
 
-Run a local production build with `pnpm build`, then check the Vercel deployment, student browse flow, administrator sign-in, saving a record, and PDF upload/download. The administrator must be provisioned in Supabase before sign-in will succeed.
+## Verify
+
+Run `pnpm build`, Django migrations and checks, then test public browsing, administrator login, CRUD operations, PDF upload, and PDF access before launch.

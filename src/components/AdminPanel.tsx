@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Session } from "@supabase/supabase-js";
 import {
   ArrowLeft,
   Archive,
@@ -25,7 +24,7 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
-import { api, supabase } from "../lib/supabase";
+import { api } from "../lib/api";
 import logoUrl from "../../logo.png";
 import { formatBytes, formatDate, joinOfferings } from "../lib/data";
 import type {
@@ -73,7 +72,7 @@ export default function AdminPanel({
   darkMode: boolean;
   onToggleTheme: () => void;
 }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<{ email: string; isStaff: boolean } | null>(null);
   const [configured, setConfigured] = useState<boolean | null>(null);
   const [setupError, setSetupError] = useState("");
   const [data, setData] = useState<DataBundle>(emptyBundle);
@@ -84,20 +83,17 @@ export default function AdminPanel({
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
-    Promise.all([supabase.auth.getSession(), api.adminStatus()])
-      .then(([auth, status]) => {
-        setSession(auth.data.session);
-        setConfigured(status.configured);
+    api.me()
+      .then((value) => {
+        const me = value as { email: string; isStaff: boolean };
+        if (me.isStaff) setSession(me);
+        setConfigured(true);
       })
-      .catch((error) => {
-        setConfigured(false);
-        setSetupError(
-          error instanceof Error ? error.message : "Could not reach the admin service.",
-        );
+      .catch(() => {
+        setConfigured(true);
+        setSession(null);
       })
       .finally(() => setLoading(false));
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => setSession(next));
-    return () => listener.subscription.unsubscribe();
   }, []);
 
   async function refresh() {
@@ -146,6 +142,7 @@ export default function AdminPanel({
           configured={Boolean(configured)}
           setupError={setupError}
           onExit={onExit}
+          onAuthenticated={setSession}
           notify={notify}
           darkMode={darkMode}
           onToggleTheme={onToggleTheme}
@@ -203,7 +200,7 @@ export default function AdminPanel({
             <ArrowLeft className="h-4 w-4" /> Student website
           </button>
           <button
-            onClick={() => supabase.auth.signOut()}
+            onClick={() => api.logout().then(() => onExit())}
             className="flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-semibold text-[#c2cfda] hover:bg-white/8"
           >
             <LogOut className="h-4 w-4" /> Sign out
@@ -241,7 +238,7 @@ export default function AdminPanel({
               <span className="hidden sm:inline">{darkMode ? "Light mode" : "Dark mode"}</span>
             </button>
             <div className="hidden text-right sm:block">
-              <p className="text-xs font-semibold text-[#35495e]">{session.user.email}</p>
+              <p className="text-xs font-semibold text-[#35495e]">{session.email}</p>
               <p className="text-[11px] text-[#8290a0]">Authorized administrator</p>
             </div>
           </div>
@@ -272,7 +269,7 @@ function getAdminAuthErrorMessage(error: unknown) {
     const message = String((error as { message?: string }).message || "");
 
     if (code === "email_not_confirmed" || message.toLowerCase().includes("email not confirmed")) {
-      return "This admin account has not been confirmed yet. Confirm the email in Supabase Auth or disable email confirmation for this project while setting up the first administrator.";
+      return "This administrator account has not been verified. Verify the account before signing in.";
     }
 
     if (code === "invalid_credentials" || message.toLowerCase().includes("invalid login credentials")) {
@@ -288,6 +285,7 @@ function AuthScreen({
   configured,
   setupError,
   onExit,
+  onAuthenticated,
   notify,
   darkMode,
   onToggleTheme,
@@ -295,6 +293,7 @@ function AuthScreen({
   configured: boolean;
   setupError: string;
   onExit: () => void;
+  onAuthenticated: (user: { email: string; isStaff: boolean }) => void;
   notify: (message: string, type?: "success" | "error") => void;
   darkMode: boolean;
   onToggleTheme: () => void;
@@ -306,11 +305,12 @@ function AuthScreen({
     event.preventDefault();
     setBusy(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: form.email,
-        password: form.password,
-      });
-      if (error) throw error;
+      await api.login(form.email, form.password);
+      const user = (await api.me()) as { email: string; isStaff: boolean };
+      if (!user.isStaff) {
+        throw new Error("This account does not have administrator access.");
+      }
+      onAuthenticated(user);
     } catch (error) {
       notify(getAdminAuthErrorMessage(error), "error");
     } finally {
@@ -375,10 +375,10 @@ function AuthScreen({
           </h2>
           <p className="mt-3 text-sm leading-6 text-[#6b7888]">
             {setupError
-              ? `${setupError} Deploy the Supabase Edge Function before provisioning the administrator.`
+              ? `${setupError} Start the Django API and verify its database connection before provisioning the administrator.`
               : configured
                 ? "Use the authorized administrator account for this platform."
-                : "Create the administrator in the Supabase dashboard, then add its admin profile before signing in. Public administrator registration is disabled for security."}
+                : "Create the administrator through Django before signing in. Public administrator registration is disabled for security."}
           </p>
           {configured && (
             <form className="mt-7 space-y-5" onSubmit={submit}>
@@ -1308,9 +1308,7 @@ function CourseForm({
                       if (!facultyDepartments.length) return null;
                       return (
                         <section key={faculty.id}>
-                          <h4 className="mb-2 text-xs font-bold uppercase tracking-wide text-[#697789]">
-                            {faculty.name}
-                          </h4>
+                          <h4 className="mb-2 text-sm font-bold">Departments to receive these PDFs</h4>
                           <div className="grid gap-2 sm:grid-cols-2">
                             {facultyDepartments.map((department) => (
                               <label
@@ -1889,16 +1887,10 @@ function ResourceForm({
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="text-sm font-bold">Departments to receive these PDFs</h4>
-                  <p className="mt-1 text-xs text-[#697789]">
-                    Select departments offering {current.course.code} ({current.level}, {current.semester}, {current.session.name}).
-                  </p>
+                  <p className="mt-1 text-xs text-[#697789]">Select departments offering {current.course.code} ({current.level}, {current.semester}, {current.session.name}).</p>
                 </div>
                 <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => setSelectedOfferingIds(matchingCourseOfferings.map((item) => item.id))}
-                  >
+                  <Button type="button" variant="ghost" onClick={() => setSelectedOfferingIds(matchingCourseOfferings.map((item) => item.id))}>
                     Select all
                   </Button>
                   <Button type="button" variant="ghost" onClick={() => setSelectedOfferingIds([])}>
@@ -1914,18 +1906,12 @@ function ResourceForm({
                       checked={effectiveSelectedOfferingIds.includes(item.id)}
                       onChange={(event) => {
                         const selected = effectiveSelectedOfferingIds;
-                        setSelectedOfferingIds(
-                          event.target.checked
-                            ? [...selected, item.id]
-                            : selected.filter((id) => id !== item.id),
-                        );
+                        setSelectedOfferingIds(event.target.checked ? [...selected, item.id] : selected.filter((id) => id !== item.id));
                       }}
                     />
                     <span>{item.department.name}</span>
                     <span className="text-xs text-[#697789]">{item.faculty.name}</span>
-                    {item.publicationStatus !== "published" && (
-                      <span className="text-xs text-[#a16207]">(course unpublished)</span>
-                    )}
+                    {item.publicationStatus !== "published" && <span className="text-xs text-[#a16207]">(course unpublished)</span>}
                   </label>
                 ))}
               </div>
@@ -1943,28 +1929,32 @@ function ResourceForm({
             <p className="text-sm text-amber-800">This course has no offering for the selected level and semester. Add its offering under Courses before uploading resources.</p>
           )}
         </section>
-        {current && (
-          <div className="grid gap-3 rounded-xl bg-[#f3f6f8] p-4 text-sm sm:grid-cols-5">
-            {[
-              ["Faculty", current.faculty.name],
-              ["Department", current.department.name],
-              ["Level", current.level],
-              ["Semester", current.semester],
-              ["Session", current.session.name],
-            ].map(([label, val]) => (
-              <div key={label}>
-                <p className="text-xs font-semibold text-[#768494]">{label}</p>
-                <p className="mt-1 font-semibold text-[#243b52]">{val}</p>
-              </div>
-            ))}
-          </div>
-        )}
-        {current?.publicationStatus !== "published" && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-            This course offering is not published. The PDF will remain hidden from students until
-            its course offering is published.
-          </div>
-        )}
+        {
+          current && (
+            <div className="grid gap-3 rounded-xl bg-[#f3f6f8] p-4 text-sm sm:grid-cols-5">
+              {[
+                ["Faculty", current.faculty.name],
+                ["Department", current.department.name],
+                ["Level", current.level],
+                ["Semester", current.semester],
+                ["Session", current.session.name],
+              ].map(([label, val]) => (
+                <div key={label}>
+                  <p className="text-xs font-semibold text-[#768494]">{label}</p>
+                  <p className="mt-1 font-semibold text-[#243b52]">{val}</p>
+                </div>
+              ))}
+            </div>
+          )
+        }
+        {
+          current?.publicationStatus !== "published" && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+              This course offering is not published. The PDF will remain hidden from students until
+              its course offering is published.
+            </div>
+          )
+        }
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Resource title">
             <Input
@@ -2055,35 +2045,39 @@ function ResourceForm({
             onChange={(e) => setFiles(Array.from(e.target.files || []))}
           />
         </Field>
-        {!value && files.length > 1 && (
-          <div className="rounded-lg border border-[#e5e9ee] bg-[#f8fafb] p-3 text-sm">
-            <p className="mb-2 font-semibold">{files.length} PDFs selected</p>
-            <ul className="list-inside list-disc space-y-1 text-[#657386]">
-              {files.map((file) => <li key={`${file.name}-${file.lastModified}`}>{file.name}</li>)}
-            </ul>
-          </div>
-        )}
-        {busy && (
-          <div>
-            <div className="mb-1 flex justify-between text-xs font-semibold text-[#657386]">
-              <span>Uploading securely</span>
-              <span>{progress}%</span>
+        {
+          !value && files.length > 1 && (
+            <div className="rounded-lg border border-[#e5e9ee] bg-[#f8fafb] p-3 text-sm">
+              <p className="mb-2 font-semibold">{files.length} PDFs selected</p>
+              <ul className="list-inside list-disc space-y-1 text-[#657386]">
+                {files.map((file) => <li key={`${file.name}-${file.lastModified}`}>{file.name}</li>)}
+              </ul>
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-[#e3e8ed]">
-              <div
-                className="h-full bg-[#b28a34] transition-all"
-                style={{ width: `${progress}%` }}
-              />
+          )
+        }
+        {
+          busy && (
+            <div>
+              <div className="mb-1 flex justify-between text-xs font-semibold text-[#657386]">
+                <span>Uploading securely</span>
+                <span>{progress}%</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-[#e3e8ed]">
+                <div
+                  className="h-full bg-[#b28a34] transition-all"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
             </div>
-          </div>
-        )}
+          )
+        }
         <FormActions
           onClose={onClose}
           busy={busy}
           label={files.length ? `Upload ${files.length > 1 ? `${files.length} PDFs` : "PDF"}` : "Save metadata"}
         />
-      </form>
-    </Modal>
+      </form >
+    </Modal >
   );
 }
 
@@ -2148,9 +2142,11 @@ function CsvImport({
     setBusy(true);
     try {
       const response = await api.importCourses(rows);
-      setResults(response.results);
+      setResults(response.results as { row: number; success: boolean; error?: string }[]);
       notify("Import completed. Review the row results below.");
-      if (response.results.some((item) => item.success)) setTimeout(onSaved, 1000);
+      if (response.results.some((item: { success: boolean }) => item.success)) {
+        setTimeout(onSaved, 1000);
+      }
     } catch (error) {
       notify(errorMessage(error), "error");
     } finally {
@@ -2196,16 +2192,15 @@ function CsvImport({
                     ))}
                   </tr>
                 </thead>
-                <tbody>
-                  {rows.slice(0, 20).map((row, index) => (
-                    <tr key={index} className="border-t border-[#e5e9ed]">
-                      {headers.slice(0, 7).map((key) => (
-                        <td key={key} className="whitespace-nowrap px-3 py-2">
-                          {row[key] || <span className="text-red-600">Missing</span>}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
+                <tbody className="divide-y divide-[#e7ebef]">{rows.slice(0, 20).map((row, index) => (
+                  <tr key={index} className="border-t border-[#e5e9ed]">
+                    {headers.slice(0, 7).map((key) => (
+                      <td key={key} className="whitespace-nowrap px-3 py-2">
+                        {row[key] || <span className="text-red-600">Missing</span>}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
                 </tbody>
               </table>
             </div>

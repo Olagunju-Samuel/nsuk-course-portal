@@ -8,13 +8,14 @@ import {
   FileText,
   GraduationCap,
   LoaderCircle,
+  LogOut,
   Menu,
   Moon,
   Search,
   Sun,
   X,
 } from "lucide-react";
-import { api } from "../lib/supabase";
+import { api } from "../lib/api";
 import { formatBytes, formatDate, joinOfferings } from "../lib/data";
 import logoUrl from "../../logo.png";
 import type { DataBundle, JoinedOffering, Resource } from "../types";
@@ -28,6 +29,8 @@ export default function StudentSite({
   loading,
   error,
   onAdmin,
+  studentEmail,
+  onLogout,
   darkMode,
   onToggleTheme,
 }: {
@@ -35,6 +38,8 @@ export default function StudentSite({
   loading: boolean;
   error: string;
   onAdmin: () => void;
+  studentEmail: string;
+  onLogout: () => Promise<void>;
   darkMode: boolean;
   onToggleTheme: () => void;
 }) {
@@ -137,6 +142,14 @@ export default function StudentSite({
     setPage(next);
     setMobileOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function signOut() {
+    try {
+      await onLogout();
+    } catch (reason) {
+      alert(reason instanceof Error ? reason.message : "Could not sign out. Please try again.");
+    }
   }
 
   function submitFinder(event: React.FormEvent) {
@@ -336,6 +349,9 @@ export default function StudentSite({
             ))}
           </nav>
           <div className="flex items-center gap-2">
+            <div className="hidden max-w-40 truncate text-right text-xs font-semibold text-[#405267] xl:block">
+              {studentEmail}
+            </div>
             <button
               type="button"
               onClick={onToggleTheme}
@@ -345,6 +361,14 @@ export default function StudentSite({
             >
               {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
               <span className="hidden sm:inline">{darkMode ? "Light mode" : "Dark mode"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={signOut}
+              className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#dce2e8] px-3 text-sm font-semibold text-[#405267] hover:bg-[#f2f4f7]"
+            >
+              <LogOut className="h-4 w-4" />
+              <span className="hidden sm:inline">Sign out</span>
             </button>
             <button
               className="rounded-lg p-2 text-[#0b2948] lg:hidden"
@@ -374,6 +398,15 @@ export default function StudentSite({
                 {label}
               </button>
             ))}
+            <button
+              onClick={() => {
+                setMobileOpen(false);
+                void signOut();
+              }}
+              className="mt-2 flex w-full items-center gap-2 rounded-lg px-3 py-3 text-left text-sm font-semibold text-[#405267] hover:bg-[#f2f4f7]"
+            >
+              <LogOut className="h-4 w-4" /> Sign out
+            </button>
           </nav>
         )}
       </header>

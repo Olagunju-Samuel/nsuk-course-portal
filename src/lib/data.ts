@@ -1,16 +1,23 @@
 import type { DataBundle, JoinedOffering } from "../types";
 
 export function joinOfferings(data: DataBundle): JoinedOffering[] {
-  return data.offerings
+  const offerings = Array.isArray(data?.offerings) ? data.offerings : [];
+  const courses = Array.isArray(data?.courses) ? data.courses : [];
+  const faculties = Array.isArray(data?.faculties) ? data.faculties : [];
+  const departments = Array.isArray(data?.departments) ? data.departments : [];
+  const sessions = Array.isArray(data?.sessions) ? data.sessions : [];
+  const resources = Array.isArray(data?.resources) ? data.resources : [];
+
+  return offerings
     .map((offering) => {
-      const course = data.courses.find((item) => item.id === offering.courseId);
+      const course = courses.find((item) => item.id === offering.courseId);
       const faculty = course
-        ? data.faculties.find((item) => item.id === course.facultyId)
+        ? faculties.find((item) => item.id === course.facultyId)
         : undefined;
       const department = course
-        ? data.departments.find((item) => item.id === course.departmentId)
+        ? departments.find((item) => item.id === course.departmentId)
         : undefined;
-      const session = data.sessions.find((item) => item.id === offering.academicSessionId);
+      const session = sessions.find((item) => item.id === offering.academicSessionId);
       if (!course || !faculty || !department || !session) return null;
       return {
         ...offering,
@@ -18,7 +25,7 @@ export function joinOfferings(data: DataBundle): JoinedOffering[] {
         faculty,
         department,
         session,
-        resources: data.resources.filter((item) => item.offeringId === offering.id),
+        resources: resources.filter((item) => item.offeringId === offering.id),
       };
     })
     .filter((item): item is JoinedOffering => Boolean(item));

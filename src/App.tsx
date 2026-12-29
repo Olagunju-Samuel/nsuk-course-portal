@@ -1,10 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import StudentSite from "./components/StudentSite";
-import { api } from "./lib/supabase";
+import StudentAuth from "./components/StudentAuth";
+import { api } from "./lib/api";
 import logoUrl from "../logo.png";
 import { emptyBundle, type DataBundle } from "./types";
 
 const AdminPanel = lazy(() => import("./components/AdminPanel"));
+
+type AuthUser = { email: string; isStaff: boolean };
 
 export default function App() {
   const [admin, setAdmin] = useState(window.location.hash === "#admin");
@@ -12,17 +15,34 @@ export default function App() {
   const [data, setData] = useState<DataBundle>(emptyBundle);
   const [loading, setLoading] = useState(true);
   const [publicError, setPublicError] = useState("");
+  const [studentSession, setStudentSession] = useState<AuthUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
   const loadPublicData = useCallback(async () => {
     setLoading(true);
     setPublicError("");
     try {
-      setData((await api.publicData()) as DataBundle);
+      const bundle = (await api.publicData()) as Partial<DataBundle> | null;
+      if (!bundle || !Array.isArray(bundle.departments)) {
+        throw new Error("The academic data API returned an invalid response.");
+      }
+      setData(bundle as DataBundle);
     } catch (error) {
       console.error("Could not load public academic data:", error);
       setPublicError(error instanceof Error ? error.message : "Could not load academic records.");
     } finally {
       setLoading(false);
+    }
+  }, []);
+
+  const refreshStudentSession = useCallback(async () => {
+    setAuthLoading(true);
+    try {
+      setStudentSession((await api.me()) as AuthUser);
+    } catch {
+      setStudentSession(null);
+    } finally {
+      setAuthLoading(false);
     }
   }, []);
 
@@ -44,6 +64,7 @@ export default function App() {
 
   useEffect(() => {
     loadPublicData();
+    refreshStudentSession();
     const hashChange = () => setAdmin(window.location.hash === "#admin");
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible") loadPublicData();
@@ -58,7 +79,7 @@ export default function App() {
       document.removeEventListener("visibilitychange", refreshWhenVisible);
       window.clearInterval(refreshTimer);
     };
-  }, [loadPublicData]);
+  }, [loadPublicData, refreshStudentSession]);
 
   function showAdmin() {
     window.location.hash = "admin";
@@ -70,7 +91,38 @@ export default function App() {
     history.replaceState(null, "", window.location.pathname);
     setAdmin(false);
     loadPublicData();
+    refreshStudentSession();
     window.scrollTo(0, 0);
+  }
+
+  async function studentLogin(email: string, password: string) {
+    await api.login(email, password);
+    const user = (await api.me()) as AuthUser;
+    if (user.isStaff) {
+      throw new Error("This is an administrator account. Use Administrator access to sign in.");
+    }
+    setData(emptyBundle);
+    setPublicError("");
+    await loadPublicData();
+    setStudentSession(user);
+  }
+
+  async function studentRegister(details: {
+    fullName: string;
+    email: string;
+    password: string;
+    facultyId?: string;
+    departmentId?: string;
+    academicLevel?: string;
+  }) {
+    await api.register(details);
+    await studentLogin(details.email, details.password);
+  }
+
+  async function studentLogout() {
+    await api.logout();
+    setData(emptyBundle);
+    setStudentSession(null);
   }
 
   if (admin) {
@@ -92,12 +144,35 @@ export default function App() {
     );
   }
 
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#f4f6f8] text-sm font-semibold text-[#0b2948]">
+        Checking student sign-in…
+      </div>
+    );
+  }
+
+  if (!studentSession) {
+    return (
+      <StudentAuth
+        data={data}
+        onLogin={studentLogin}
+        onRegister={studentRegister}
+        onAdmin={showAdmin}
+        darkMode={darkMode}
+        onToggleTheme={() => setDarkMode((current) => !current)}
+      />
+    );
+  }
+
   return (
     <StudentSite
       data={data}
       loading={loading}
       error={publicError}
       onAdmin={showAdmin}
+      studentEmail={studentSession.email}
+      onLogout={studentLogout}
       darkMode={darkMode}
       onToggleTheme={() => setDarkMode((current) => !current)}
     />
