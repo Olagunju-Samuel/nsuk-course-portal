@@ -44,6 +44,16 @@ export const api = {
   publicData: () => request("/api/public/data"),
   adminData: () => request("/api/admin/data"),
   me: () => request("/api/auth/me"),
+  plans: () => request("/api/plans"),
+  subscriptionStatus: () => request("/api/subscriptions"),
+  checkout: (planId: string, callbackUrl: string) => request(`/api/subscriptions/checkout/${planId}`, {
+    method: "POST",
+    body: JSON.stringify({ callbackUrl }),
+  }),
+  verifyPayment: (reference: string) => request("/api/payments/verify", {
+    method: "POST",
+    body: JSON.stringify({ reference }),
+  }),
   register: (details: {
     fullName: string;
     email: string;
@@ -60,7 +70,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
-    // Django rotates the CSRF token when a session is established.
+    // The server rotates the CSRF token when a session is established.
     csrfToken = "";
     return { error: null };
   },

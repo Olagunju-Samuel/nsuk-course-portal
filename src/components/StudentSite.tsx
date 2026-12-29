@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   BookOpen,
   Building2,
   CheckCircle2,
+  CreditCard,
   Download,
   FileText,
   GraduationCap,
@@ -59,6 +60,70 @@ export default function StudentSite({
   const [searched, setSearched] = useState(false);
   const [query, setQuery] = useState("");
   const [resourceCategory, setResourceCategory] = useState("");
+  const [subscriptionOpen, setSubscriptionOpen] = useState(false);
+  const [subscriptionPlan, setSubscriptionPlan] = useState<{
+    id: string;
+    name: string;
+    description: string;
+    price: string;
+    currency: string;
+    durationDays: number;
+  } | null>(null);
+  const [subscriptionExpiresAt, setSubscriptionExpiresAt] = useState("");
+  const [subscriptionBusy, setSubscriptionBusy] = useState(false);
+  const [subscriptionError, setSubscriptionError] = useState("");
+
+  const refreshSubscription = async () => {
+    try {
+      const [planResponse, statusResponse] = await Promise.all([
+        api.plans(),
+        api.subscriptionStatus(),
+      ]);
+      setSubscriptionPlan(planResponse.plans?.[0] || null);
+      setSubscriptionExpiresAt(statusResponse.active?.expiresAt || "");
+    } catch (reason) {
+      setSubscriptionError(reason instanceof Error ? reason.message : "Could not load subscription details.");
+    }
+  };
+
+  useEffect(() => {
+    void refreshSubscription();
+    const callbackParams = new URLSearchParams(window.location.search);
+    const reference = callbackParams.get("reference") || callbackParams.get("trxref");
+    if (!reference) return;
+    setSubscriptionBusy(true);
+    api.verifyPayment(reference)
+      .then(async () => {
+        setSubscriptionError("");
+        setSubscriptionOpen(true);
+        await refreshSubscription();
+      })
+      .catch((reason) => {
+        setSubscriptionError(reason instanceof Error ? reason.message : "Could not verify payment.");
+        setSubscriptionOpen(true);
+      })
+      .finally(() => {
+        setSubscriptionBusy(false);
+        const url = new URL(window.location.href);
+        url.searchParams.delete("reference");
+        url.searchParams.delete("trxref");
+        history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+      });
+  }, []);
+
+  async function beginSubscriptionCheckout() {
+    if (!subscriptionPlan) return;
+    setSubscriptionBusy(true);
+    setSubscriptionError("");
+    try {
+      const callbackUrl = `${window.location.origin}${window.location.pathname}`;
+      const result = await api.checkout(subscriptionPlan.id, callbackUrl);
+      window.location.assign(result.authorizationUrl);
+    } catch (reason) {
+      setSubscriptionError(reason instanceof Error ? reason.message : "Could not start payment.");
+      setSubscriptionBusy(false);
+    }
+  }
 
   const filteredDepartments = data.departments.filter(
     (item) => !filters.facultyId || item.facultyId === filters.facultyId,
@@ -354,6 +419,17 @@ export default function StudentSite({
             </div>
             <button
               type="button"
+              onClick={() => setSubscriptionOpen(true)}
+              className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold ${subscriptionExpiresAt ? "border border-emerald-200 bg-emerald-50 text-emerald-800" : "bg-[#0b2948] text-white hover:bg-[#153c62]"}`}
+            >
+              <CreditCard className="h-4 w-4" />
+              <span className="hidden sm:inline">
+                {subscriptionExpiresAt ? "Subscription active" : "Subscribe · ₦1,000/month"}
+              </span>
+              <span className="sm:hidden">₦1,000</span>
+            </button>
+            <button
+              type="button"
               onClick={onToggleTheme}
               className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#dce2e8] px-3 text-sm font-semibold text-[#405267] hover:bg-[#f2f4f7]"
               aria-label={`Switch to ${darkMode ? "light" : "dark"} mode`}
@@ -499,8 +575,8 @@ export default function StudentSite({
                   ],
                   [
                     "03",
-                    "Read or download",
-                    "Preview published PDFs in your browser or download the original file for offline study.",
+                    "Subscribe and start reading",
+                    "An active monthly subscription unlocks preview and download for verified PDFs in your assigned department.",
                   ],
                 ].map(([number, title, description]) => (
                   <div key={number} className="rounded-xl border border-[#e1e6eb] bg-white p-6">
@@ -916,12 +992,15 @@ export default function StudentSite({
                                 <div className="flex shrink-0 gap-2">
                                   <Button
                                     variant="secondary"
+                                    disabled={!subscriptionExpiresAt}
                                     loading={resourceLoading === resource.id}
                                     onClick={() => openPdf(resource)}
+                                    title={!subscriptionExpiresAt ? "Subscribe to preview this PDF" : "Preview PDF"}
                                   >
-                                    Preview
+                                    {subscriptionExpiresAt ? "Preview" : "Subscribe to preview"}
                                   </Button>
                                   <Button
+                                    disabled={!subscriptionExpiresAt}
                                     onClick={async () => {
                                       try {
                                         const { url } = await api.signedUrl(resource.id);
@@ -939,6 +1018,7 @@ export default function StudentSite({
                                       }
                                     }}
                                     aria-label={`Download ${resource.title}`}
+                                    title={!subscriptionExpiresAt ? "Subscribe to download this PDF" : "Download PDF"}
                                   >
                                     <Download className="h-4 w-4" />
                                   </Button>
@@ -960,6 +1040,66 @@ export default function StudentSite({
                 </div>
               )}
             </div>
+          </div>
+        </Modal>
+      )}
+
+      {subscriptionOpen && (
+        <Modal title="Department PDF subscription" onClose={() => setSubscriptionOpen(false)}>
+          <div className="space-y-5">
+            {subscriptionExpiresAt ? (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
+                <p className="font-semibold">Your subscription is active</p>
+                <p className="mt-1 text-sm">
+                  PDF access for your assigned department ends {formatDate(subscriptionExpiresAt)}.
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm leading-6 text-[#657386]">
+                An active subscription is required before a PDF can be previewed or downloaded.
+                The plan covers verified PDFs in your assigned department for 30 days.
+              </p>
+            )}
+            {subscriptionPlan && (
+              <div className="rounded-xl border border-[#dfe5ea] bg-[#f8fafb] p-5">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <h3 className="font-serif text-lg font-bold text-[#0b2948]">
+                      {subscriptionPlan.name}
+                    </h3>
+                    <p className="mt-2 text-sm leading-6 text-[#657386]">
+                      {subscriptionPlan.description || "Verified PDF access for your department."}
+                    </p>
+                  </div>
+                  <p className="shrink-0 text-right font-serif text-2xl font-bold text-[#0b2948]">
+                    ₦{Number(subscriptionPlan.price).toLocaleString("en-NG")}
+                    <span className="block text-xs font-medium text-[#758292]">
+                      / 1 month ({subscriptionPlan.durationDays} days)
+                    </span>
+                  </p>
+                </div>
+                {!subscriptionExpiresAt && (
+                  <Button
+                    className="mt-5 w-full"
+                    loading={subscriptionBusy}
+                    onClick={beginSubscriptionCheckout}
+                  >
+                    <CreditCard className="h-4 w-4" /> Pay ₦1,000 with Paystack
+                  </Button>
+                )}
+              </div>
+            )}
+            {!subscriptionPlan && !subscriptionError && (
+              <p className="text-sm text-[#657386]">Loading your department plan…</p>
+            )}
+            {subscriptionBusy && subscriptionExpiresAt && (
+              <p className="text-sm text-[#657386]">Confirming your payment…</p>
+            )}
+            {subscriptionError && (
+              <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700" role="alert">
+                {subscriptionError}
+              </p>
+            )}
           </div>
         </Modal>
       )}

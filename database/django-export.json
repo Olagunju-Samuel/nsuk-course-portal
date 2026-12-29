@@ -1,0 +1,296 @@
+{
+  "auth_user": [
+    {
+      "id": 1,
+      "password": "pbkdf2_sha256$1000000$IGBYJ0LZvPA7OVf5uacKek$6vNw0LuRZsOfSAy6v3LqlkUbk2aUDSi058h1L3xekkI=",
+      "last_login": "2026-12-29 02:43:14.632217",
+      "is_superuser": 1,
+      "username": "Tohbi",
+      "last_name": "",
+      "email": "samueloluwatobi192@gmail.com",
+      "is_staff": 1,
+      "is_active": 1,
+      "date_joined": "2026-12-29 01:31:13.864586",
+      "first_name": ""
+    },
+    {
+      "id": 2,
+      "password": "pbkdf2_sha256$1000000$I2hvv9jyn3zFsYjpYutlkf$jRHfoGxy9ap/5r7h/HDKSmi/4ZqVZGlZE0Yw8wWYi7k=",
+      "last_login": null,
+      "is_superuser": 1,
+      "username": "samzy41",
+      "last_name": "",
+      "email": "samueloluwatobi192@gmail.com",
+      "is_staff": 1,
+      "is_active": 1,
+      "date_joined": "2026-12-29 01:35:46.410313",
+      "first_name": ""
+    },
+    {
+      "id": 3,
+      "password": "pbkdf2_sha256$1000000$AfJo2ENtM99p5j1CNQH5V4$T/w2Ln/l8080uwcwQ/oOT00hnzm2z+oH73zy5TxgPH0=",
+      "last_login": "2026-12-29 02:43:21.554948",
+      "is_superuser": 0,
+      "username": "darkmangee8@gmail.com",
+      "last_name": "",
+      "email": "darkmangee8@gmail.com",
+      "is_staff": 0,
+      "is_active": 1,
+      "date_joined": "2026-12-29 02:40:39.629751",
+      "first_name": "tohbi"
+    }
+  ],
+  "archive_studentprofile": [
+    {
+      "id": "4723241e91534f118c5ee73410dc7617",
+      "created_at": "2026-12-29 02:40:41.365729",
+      "updated_at": "2026-12-29 02:40:41.365807",
+      "full_name": "tohbi",
+      "role": "student",
+      "status": "active",
+      "email_verified": 0,
+      "academic_level": "100",
+      "department_id": "bfb6d76c2b5e4492a8e541d57e8b86dc",
+      "faculty_id": "fd9f0011d299491a9a2355ffaabf05da",
+      "user_id": 3
+    }
+  ],
+  "archive_faculty": [
+    {
+      "id": "fd9f0011d299491a9a2355ffaabf05da",
+      "created_at": "2026-12-29 02:37:22.796082",
+      "updated_at": "2026-12-29 02:37:22.796157",
+      "name": "Natural and Applied Science",
+      "description": "",
+      "status": "active"
+    }
+  ],
+  "archive_department": [
+    {
+      "id": "bfb6d76c2b5e4492a8e541d57e8b86dc",
+      "created_at": "2026-12-29 02:38:32.287486",
+      "updated_at": "2026-12-29 02:38:32.287649",
+      "name": "Data Science",
+      "abbreviation": "DTS",
+      "description": "",
+      "status": "active",
+      "faculty_id": "fd9f0011d299491a9a2355ffaabf05da"
+    },
+    {
+      "id": "96d0d748cd1241f6a836f1235a899895",
+      "created_at": "2026-12-29 02:43:02.826000",
+      "updated_at": "2026-12-29 02:43:02.826119",
+      "name": "Micro Biology",
+      "abbreviation": "",
+      "description": "",
+      "status": "active",
+      "faculty_id": "fd9f0011d299491a9a2355ffaabf05da"
+    }
+  ],
+  "archive_academiclevel": [],
+  "archive_semester": [],
+  "archive_academicsession": [],
+  "archive_course": [],
+  "archive_courseoffering": [],
+  "archive_academicresource": [],
+  "archive_resourceapproval": [],
+  "archive_subscriptionplan": [],
+  "archive_subscription": [],
+  "archive_paymenttransaction": [],
+  "archive_paymentwebhookevent": [],
+  "archive_platformsettings": [
+    {
+      "id": "44146870cc104d7a8571878e44fd4fef",
+      "created_at": "2026-12-28 09:22:58.998740",
+      "updated_at": "2026-12-28 09:22:58.998821",
+      "singleton": 1,
+      "site_name": "NSUK Edu-Archive",
+      "contact_email": "",
+      "contact_phone": "",
+      "address": "Nasarawa State University, Keffi, Nigeria",
+      "privacy_text": "",
+      "copyright_text": "NSUK Edu-Archive.",
+      "levels": "[]",
+      "semesters": "[]",
+      "max_file_size_mb": 25
+    }
+  ],
+  "archive_auditlog": [
+    {
+      "id": "39c821ba9f074391947018398e563815",
+      "created_at": "2026-12-29 02:24:24.168765",
+      "updated_at": "2026-12-29 02:24:24.168909",
+      "action": "auth.login",
+      "entity_type": "user",
+      "entity_id": "1",
+      "details": "{}",
+      "ip_address": "127.0.0.1",
+      "actor_id": 1
+    },
+    {
+      "id": "eea4c3cd64bf4b83b47be82ff0bb7d6b",
+      "created_at": "2026-12-29 02:29:55.187828",
+      "updated_at": "2026-12-29 02:29:55.187940",
+      "action": "auth.logout",
+      "entity_type": "user",
+      "entity_id": "1",
+      "details": "{}",
+      "ip_address": "127.0.0.1",
+      "actor_id": 1
+    },
+    {
+      "id": "9875443e1e7947dca21fdd0be6bb7f38",
+      "created_at": "2026-12-29 02:36:39.834120",
+      "updated_at": "2026-12-29 02:36:39.834185",
+      "action": "auth.login",
+      "entity_type": "user",
+      "entity_id": "1",
+      "details": "{}",
+      "ip_address": "127.0.0.1",
+      "actor_id": 1
+    },
+    {
+      "id": "a7f7f9419376469a933d0d147f689cf3",
+      "created_at": "2026-12-29 02:37:28.033788",
+      "updated_at": "2026-12-29 02:37:28.033841",
+      "action": "auth.logout",
+      "entity_type": "user",
+      "entity_id": "1",
+      "details": "{}",
+      "ip_address": "127.0.0.1",
+      "actor_id": 1
+    },
+    {
+      "id": "efdaae0eb1cd4e6a9c345e14270639dc",
+      "created_at": "2026-12-29 02:38:04.177194",
+      "updated_at": "2026-12-29 02:38:04.177249",
+      "action": "auth.login",
+      "entity_type": "user",
+      "entity_id": "1",
+      "details": "{}",
+      "ip_address": "127.0.0.1",
+      "actor_id": 1
+    },
+    {
+      "id": "55a30fd4ac3a45ddb7d2fe4ff0db45de",
+      "created_at": "2026-12-29 02:38:48.362621",
+      "updated_at": "2026-12-29 02:38:48.362686",
+      "action": "auth.logout",
+      "entity_type": "user",
+      "entity_id": "1",
+      "details": "{}",
+      "ip_address": "127.0.0.1",
+      "actor_id": 1
+    },
+    {
+      "id": "3a414187c550455b9c05f44735c6f9c1",
+      "created_at": "2026-12-29 02:40:41.382969",
+      "updated_at": "2026-12-29 02:40:41.383036",
+      "action": "student.register",
+      "entity_type": "student_profile",
+      "entity_id": "4723241e-9153-4f11-8c5e-e73410dc7617",
+      "details": "{\"email\": \"darkmangee8@gmail.com\"}",
+      "ip_address": "127.0.0.1",
+      "actor_id": null
+    },
+    {
+      "id": "68da7e41ad8c429cad624135db7ddbe9",
+      "created_at": "2026-12-29 02:40:47.905936",
+      "updated_at": "2026-12-29 02:40:47.905976",
+      "action": "auth.login",
+      "entity_type": "user",
+      "entity_id": "3",
+      "details": "{}",
+      "ip_address": "127.0.0.1",
+      "actor_id": 3
+    },
+    {
+      "id": "7910e1081ee44eb19e7257c02e545a2f",
+      "created_at": "2026-12-29 02:42:18.603787",
+      "updated_at": "2026-12-29 02:42:18.603954",
+      "action": "auth.logout",
+      "entity_type": "user",
+      "entity_id": "3",
+      "details": "{}",
+      "ip_address": "127.0.0.1",
+      "actor_id": 3
+    },
+    {
+      "id": "1ee6ae8bddf64f0b8491afc2a0ff2c57",
+      "created_at": "2026-12-29 02:42:25.599104",
+      "updated_at": "2026-12-29 02:42:25.599191",
+      "action": "auth.login",
+      "entity_type": "user",
+      "entity_id": "3",
+      "details": "{}",
+      "ip_address": "127.0.0.1",
+      "actor_id": 3
+    },
+    {
+      "id": "f4e8f2b77c8849cdac5ce9cb12b9dbbc",
+      "created_at": "2026-12-29 02:42:30.612292",
+      "updated_at": "2026-12-29 02:42:30.612408",
+      "action": "auth.login",
+      "entity_type": "user",
+      "entity_id": "3",
+      "details": "{}",
+      "ip_address": "127.0.0.1",
+      "actor_id": 3
+    },
+    {
+      "id": "b984fb5f99ae4ee98b77633cf4df9ad1",
+      "created_at": "2026-12-29 02:42:37.092036",
+      "updated_at": "2026-12-29 02:42:37.092103",
+      "action": "auth.login",
+      "entity_type": "user",
+      "entity_id": "1",
+      "details": "{}",
+      "ip_address": "127.0.0.1",
+      "actor_id": 1
+    },
+    {
+      "id": "fe1e7be7868a402394346b6253d99cef",
+      "created_at": "2026-12-29 02:43:07.641380",
+      "updated_at": "2026-12-29 02:43:07.641456",
+      "action": "auth.logout",
+      "entity_type": "user",
+      "entity_id": "1",
+      "details": "{}",
+      "ip_address": "127.0.0.1",
+      "actor_id": 1
+    },
+    {
+      "id": "1f70026408894861a3d9a7c7bbe48043",
+      "created_at": "2026-12-29 02:43:14.650009",
+      "updated_at": "2026-12-29 02:43:14.650090",
+      "action": "auth.login",
+      "entity_type": "user",
+      "entity_id": "1",
+      "details": "{}",
+      "ip_address": "127.0.0.1",
+      "actor_id": 1
+    },
+    {
+      "id": "11a32faa8070474396a32ab9fdb47bf9",
+      "created_at": "2026-12-29 02:43:21.566113",
+      "updated_at": "2026-12-29 02:43:21.566152",
+      "action": "auth.login",
+      "entity_type": "user",
+      "entity_id": "3",
+      "details": "{}",
+      "ip_address": "127.0.0.1",
+      "actor_id": 3
+    },
+    {
+      "id": "bc05c14d6c5a44baaf22a5ee9586f40a",
+      "created_at": "2026-12-29 02:43:40.704918",
+      "updated_at": "2026-12-29 02:43:40.705050",
+      "action": "auth.logout",
+      "entity_type": "user",
+      "entity_id": "3",
+      "details": "{}",
+      "ip_address": "127.0.0.1",
+      "actor_id": 3
+    }
+  ]
+}

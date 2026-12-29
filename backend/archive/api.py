@@ -221,9 +221,36 @@ def current_user(request):
 
 
 @api_view(["GET"])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def plans(request):
-    items = SubscriptionPlan.objects.filter(is_published=True).order_by("price")
+    profile = getattr(request.user, "student_profile", None)
+    if not is_admin(request.user) and (
+        not profile or profile.status != "active" or not profile.department_id or not profile.faculty_id
+    ):
+        return Response({"error": "An active faculty and department assignment is required to subscribe."}, status=403)
+
+    if is_admin(request.user):
+        items = SubscriptionPlan.objects.filter(is_published=True).order_by("price")
+    else:
+        department = profile.department
+        plan, _ = SubscriptionPlan.objects.get_or_create(
+            category="student_monthly_department",
+            scope=SubscriptionPlan.Scope.DEPARTMENT,
+            department=department,
+            defaults={
+                "name": f"{department.name} Monthly Access",
+                "description": "One month (30 days) of verified PDF access for your assigned department.",
+                "price": "1000.00",
+                "currency": "NGN",
+                "duration_days": 30,
+                "faculty": department.faculty,
+                "is_published": True,
+            },
+        )
+        if not plan.is_published:
+            plan.is_published = True
+            plan.save(update_fields=["is_published", "updated_at"])
+        items = SubscriptionPlan.objects.filter(id=plan.id)
     return Response({"plans": [{"id": str(x.id), "name": x.name, "category": x.category,
                                "description": x.description, "price": str(x.price), "currency": x.currency,
                                "durationDays": x.duration_days, "scope": x.scope,
@@ -239,10 +266,22 @@ def checkout(request, plan_id):
     profile = getattr(request.user, "student_profile", None)
     if not plan:
         return Response({"error": "Subscription plan is not available."}, status=404)
+    if not is_admin(request.user) and (
+        not profile
+        or profile.status != "active"
+        or not profile.department_id
+        or not profile.faculty_id
+        or plan.category != "student_monthly_department"
+    ):
+        return Response({"error": "An active student department assignment is required."}, status=403)
     if plan.scope == "faculty" and (not plan.faculty_id or plan.faculty_id != getattr(profile, "faculty_id", None)):
         return Response({"error": "This plan is not valid for your faculty."}, status=400)
     if plan.scope == "department" and (not plan.department_id or plan.department_id != getattr(profile, "department_id", None)):
         return Response({"error": "This plan is not valid for your department."}, status=400)
+    if not is_admin(request.user) and (
+        plan.price != 1000 or plan.currency != "NGN" or plan.duration_days != 30
+    ):
+        return Response({"error": "The student monthly plan is misconfigured. Contact the administrator."}, status=503)
     secret = os.getenv("PAYSTACK_SECRET_KEY", "")
     if not secret:
         return Response({"error": "Payment provider is not configured. Subscription purchases are disabled."}, status=503)
@@ -257,9 +296,14 @@ def checkout(request, plan_id):
         payment = PaymentTransaction.objects.create(owner=request.user, subscription=subscription,
                                                      reference=reference, amount=plan.price,
                                                      currency=plan.currency)
+    callback_url = os.getenv("PAYSTACK_CALLBACK_URL", "")
+    requested_callback = str(request.data.get("callbackUrl", ""))
+    request_origin = request.headers.get("Origin", "").rstrip("/")
+    if requested_callback and request_origin and requested_callback.startswith(f"{request_origin}/"):
+        callback_url = requested_callback
     payload = {"email": request.user.email, "amount": str(int(plan.price * 100)),
                "currency": plan.currency, "reference": reference,
-               "callback_url": os.getenv("PAYSTACK_CALLBACK_URL", "")}
+               "callback_url": callback_url}
     response = requests.post("https://api.paystack.co/transaction/initialize", json=payload,
                              headers={"Authorization": f"Bearer {secret}", "Content-Type": "application/json"}, timeout=20)
     if not response.ok:
@@ -337,7 +381,7 @@ def paystack_webhook(request):
 def verify_payment(request):
     reference = str(request.data.get("reference", ""))
     payment = PaymentTransaction.objects.select_related("subscription", "subscription__plan").filter(reference=reference).first()
-    if not payment or (request.user.is_authenticated and payment.owner_id != request.user.id):
+    if not request.user.is_authenticated or not payment or payment.owner_id != request.user.id:
         return Response({"error": "Payment not found."}, status=404)
     secret = os.getenv("PAYSTACK_SECRET_KEY", "")
     if not secret:
@@ -372,10 +416,33 @@ def subscription_status(request):
         if subscription.status == "active" and subscription.expires_at and subscription.expires_at <= now:
             subscription.status = "expired"
             subscription.save(update_fields=["status", "updated_at"])
-    return Response({"subscriptions": [{"id": str(x.id), "plan": x.plan.name, "status": x.status,
+    active = subscriptions.filter(status="active", expires_at__gt=now).order_by("-expires_at").first()
+    return Response({"active": None if not active else {"id": str(active.id), "plan": active.plan.name,
+                                                          "expiresAt": active.expires_at.isoformat()},
+                     "subscriptions": [{"id": str(x.id), "plan": x.plan.name, "status": x.status,
                                        "scope": x.scope_snapshot, "startedAt": x.started_at.isoformat() if x.started_at else None,
                                        "expiresAt": x.expires_at.isoformat() if x.expires_at else None}
                                       for x in subscriptions]})
+
+
+def has_subscription_for_course(user, course):
+    if is_admin(user):
+        return True
+    now = timezone.now()
+    active_subscriptions = Subscription.objects.filter(
+        owner=user,
+        status="active",
+        expires_at__gt=now,
+    )
+    return active_subscriptions.filter(
+        scope_snapshot="institution",
+    ).exists() or active_subscriptions.filter(
+        scope_snapshot="faculty",
+        faculty_snapshot_id=course.faculty_id,
+    ).exists() or active_subscriptions.filter(
+        scope_snapshot="department",
+        department_snapshot_id=course.department_id,
+    ).exists()
 
 
 @api_view(["GET"])
@@ -387,28 +454,19 @@ def protected_resource(request, resource_id):
     if resource.publication_status != "published" or resource.verification_status != "verified":
         return Response({"error": "This resource has not been approved."}, status=403)
     profile = getattr(request.user, "student_profile", None)
-    if not profile or not profile.email_verified:
-        return Response({"error": "Verify your email before downloading resources."}, status=403)
     course = resource.offering.course
-    if not is_admin(request.user) and (
-        not profile.faculty_id
-        or not profile.department_id
-        or course.faculty_id != profile.faculty_id
-        or course.department_id != profile.department_id
-    ):
-        return Response({"error": "This PDF is outside your assigned department."}, status=403)
-    now = timezone.now()
-    active = Subscription.objects.filter(owner=request.user, status="active", expires_at__gt=now).order_by("-expires_at")
-    allowed = False
-    for subscription in active:
-        if subscription.scope_snapshot == "institution":
-            allowed = True
-        elif subscription.scope_snapshot == "faculty" and subscription.faculty_snapshot_id == course.faculty_id:
-            allowed = True
-        elif subscription.scope_snapshot == "department" and subscription.department_snapshot_id == course.department_id:
-            allowed = True
-    if not allowed:
-        return Response({"error": "An active subscription covering this resource is required."}, status=403)
+    if not is_admin(request.user):
+        if (
+            not profile
+            or profile.status != "active"
+            or not profile.faculty_id
+            or not profile.department_id
+            or course.faculty_id != profile.faculty_id
+            or course.department_id != profile.department_id
+        ):
+            return Response({"error": "This PDF is outside your assigned department."}, status=403)
+        if not has_subscription_for_course(request.user, course):
+            return Response({"error": "Pay the N1,000 monthly subscription to view or download PDFs."}, status=403)
     url = resource.file.url
     if hasattr(resource.file, "generate_presigned_url"):
         url = resource.file.generate_presigned_url()
@@ -717,6 +775,8 @@ def signed_resource(request, resource_id):
             return Response({"error": "This PDF is outside your assigned department."}, status=403)
         if resource.publication_status != "published" or resource.verification_status != "verified":
             return Response({"error": "This resource is not publicly available."}, status=403)
+        if not has_subscription_for_course(request.user, resource.offering.course):
+            return Response({"error": "Pay the N1,000 monthly subscription to view or download PDFs."}, status=403)
     try:
         url = resource.file.url
     except ValueError:

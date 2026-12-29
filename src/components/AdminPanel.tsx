@@ -375,10 +375,10 @@ function AuthScreen({
           </h2>
           <p className="mt-3 text-sm leading-6 text-[#6b7888]">
             {setupError
-              ? `${setupError} Start the Django API and verify its database connection before provisioning the administrator.`
+              ? `${setupError} Start the Vercel API and verify the MySQL database connection before provisioning the administrator.`
               : configured
                 ? "Use the authorized administrator account for this platform."
-                : "Create the administrator through Django before signing in. Public administrator registration is disabled for security."}
+                : "Create the administrator through the secured database setup script before signing in. Public administrator registration is disabled for security."}
           </p>
           {configured && (
             <form className="mt-7 space-y-5" onSubmit={submit}>
@@ -1883,7 +1883,7 @@ function ResourceForm({
             </Field>
           </div>
           {!value && current && (
-            <div className="mt-4 rounded-lg border border-[#d8dee6] p-4">
+            <div className="space-y-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="text-sm font-bold">Departments to receive these PDFs</h4>

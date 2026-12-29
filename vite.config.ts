@@ -39,14 +39,14 @@ export default defineConfig(({ mode }) => {
         ignored: ["**/.figma/**"],
       },
       proxy: {
-        "/api": "http://127.0.0.1:8000",
+        "/api": process.env.API_DEV_PROXY || "http://127.0.0.1:3000",
       },
     },
     preview: {
       host: process.env.FIGMA_DEV_SERVER_HOST || "0.0.0.0",
       port: parseInt(process.env.PORT || "8443"),
       proxy: {
-        "/api": "http://127.0.0.1:8000",
+        "/api": process.env.API_DEV_PROXY || "http://127.0.0.1:3000",
       },
     },
   };
