@@ -1,6 +1,14 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { handleRequest } from "./_lib/handler";
 
 export default async function (req: VercelRequest, res: VercelResponse) {
-  await handleRequest(req, res);
+  try {
+    const { handleRequest } = await import("./_lib/handler");
+    await handleRequest(req, res);
+  } catch (cause) {
+    console.error(
+      "API function failed before completing the request",
+      cause instanceof Error ? cause.stack || cause.message : cause,
+    );
+    res.status(500).json({ error: "The API function could not complete this request." });
+  }
 }
