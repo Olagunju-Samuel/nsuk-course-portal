@@ -14,6 +14,10 @@ function error(res: VercelResponse, status: number, message: string) {
 }
 
 function routeFrom(req: VercelRequest) {
+  const rewrittenPath = req.query?.__route;
+  if (typeof rewrittenPath === "string" && rewrittenPath.startsWith("/")) {
+    return `/api${rewrittenPath}`.replace(/\/+$/, "");
+  }
   const clean = (req.url || "/").split("?")[0].replace(/\/+/g, "/");
   return clean.endsWith("/") ? clean.slice(0, -1) : clean;
 }
