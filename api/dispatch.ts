@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 
 export default async function (req: VercelRequest, res: VercelResponse) {
   try {
-    const { handleRequest } = await import("./_lib/handler");
+    const { handleRequest } = await import("./_lib/handler.js");
     await handleRequest(req, res);
   } catch (cause) {
     console.error(
